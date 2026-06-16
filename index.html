@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>@cyber.auyl</title>
+
+  <!-- Google Fonts: Orbitron (display) + Inter (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Supabase CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* ─── DESIGN TOKENS ─────────────────────────────────────────────── */
+    :root {
+      --neon:      #39FF14;
+      --neon-dim:  rgba(57,255,20,0.15);
+      --neon-glow: 0 0 8px #39FF14, 0 0 24px rgba(57,255,20,0.45);
+      --white:     #FFFFFF;
+      --bg:        #121212;
+      --bg-card:   #1C1C1C;
+      --bg-input:  #1A1A1A;
+      --border:    rgba(57,255,20,0.25);
+      --text-muted:#8A8A8A;
+      --radius:    14px;
+      --font-display: 'Orbitron', monospace;
+      --font-body:    'Inter', sans-serif;
+      --nav-h:     70px;
+    }
+
+    /* ─── RESET ─────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--white);
+      font-family: var(--font-body);
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ─── SCROLLBAR ──────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ─── LAYOUT ─────────────────────────────────────────────────────── */
+    #app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    .page {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 0 calc(var(--nav-h) + 12px);
+    }
+    .page.active { display: flex; flex-direction: column; }
+
+    /* ─── BOTTOM NAV ─────────────────────────────────────────────────── */
+    #bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: var(--nav-h);
+      background: rgba(18,18,18,0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 100;
+    }
+    .nav-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      transition: color 0.2s;
+      padding: 0;
+    }
+    .nav-btn .nav-icon {
+      font-size: 22px;
+      transition: filter 0.2s, transform 0.2s;
+    }
+    .nav-btn.active {
+      color: var(--neon);
+    }
+    .nav-btn.active .nav-icon {
+      filter: drop-shadow(0 0 6px var(--neon));
+      transform: scale(1.12);
+    }
+
+    /* ─── SCAN PAGE ──────────────────────────────────────────────────── */
+    #scan-page {
+      padding-top: 0;
+    }
+
+    /* Hero header */
+    .scan-header {
+      padding: 40px 20px 28px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(57,255,20,0.06) 0%, transparent 100%);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo-text {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 8vw, 42px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--neon);
+      text-shadow: var(--neon-glow);
+      line-height: 1;
+    }
+    .logo-sub {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      margin: 28px 20px 0;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--neon-dim);
+      padding: 36px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--neon);
+      background: rgba(57,255,20,0.22);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 0;
+    }
+    .upload-icon {
+      font-size: 52px;
+      filter: drop-shadow(0 0 10px var(--neon));
+      line-height: 1;
+    }
+    .upload-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--neon);
+      text-align: center;
+    }
+    .upload-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Preview */
+    #preview-wrap {
+      margin: 20px 20px 0;
+      display: none;
+      position: relative;
+    }
+    #preview-wrap.visible { display: block; }
+    #img-preview {
+      width: 100%;
+      border-radius: var(--radius);
+      max-height: 280px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .preview-badge {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(18,18,18,0.82);
+      border: 1px solid var(--neon);
+      color: var(--neon);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    /* Scan button */
+    #scan-btn {
+      margin: 20px 20px 0;
+      width: calc(100% - 40px);
+      padding: 18px;
+      border: none;
+      border-radius: var(--radius);
+      background: var(--neon);
+      color: #000;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: var(--neon-glow);
+      transition: opacity 0.2s, transform 0.1s;
+      display: none;
+    }
+    #scan-btn.visible { display: block; }
+    #scan-btn:active { transform: scale(0.97); }
+    #scan-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Loading */
+    #loading-block {
+      margin: 24px 20px 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    #loading-block.visible { display: flex; }
+    .spinner-ring {
+      width: 56px; height: 56px;
+      border: 3px solid var(--neon-dim);
+      border-top-color: var(--neon);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      box-shadow: var(--neon-glow);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--neon);
+      text-shadow: var(--neon-glow);
+      letter-spacing: 1px;
+      animation: pulse-text 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse-text {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* Result block */
+    #result-block {
+      margin: 24px 20px 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 18px;
+      display: none;
+      animation: fade-in 0.4s ease;
+    }
+    #result-block.visible { display: block; }
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .result-dot {
+      width: 10px; height: 10px;
+      background: var(--neon);
+      border-radius: 50%;
+      box-shadow: var(--neon-glow);
+      flex-shrink: 0;
+    }
+    .result-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--neon);
+      letter-spacing: 1px;
+    }
+    #result-text {
+      font-size: 14px;
+      line-height: 1.75;
+      color: #E0E0E0;
+      white-space: pre-wrap;
+    }
+
+    /* Error toast */
+    #toast {
+      position: fixed;
+      bottom: calc(var(--nav-h) + 16px);
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #2a0a0a;
+      border: 1px solid #FF4444;
+      color: #FF8888;
+      font-size: 13px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      max-width: 90vw;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 200;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ─── HISTORY PAGE ───────────────────────────────────────────────── */
+    #history-page {
+      padding-top: 0;
+    }
+    .history-header {
+      padding: 32px 20px 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(57,255,20,0.05) 0%, transparent 100%);
+    }
+    .history-title {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--neon);
+      text-shadow: var(--neon-glow);
+    }
+    .history-sub {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    #history-list {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hist-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      animation: fade-in 0.35s ease;
+      transition: border-color 0.2s;
+    }
+    .hist-card:hover { border-color: var(--neon); }
+    .hist-card-img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      display: block;
+      background: #1a1a1a;
+    }
+    .hist-card-body {
+      padding: 16px;
+    }
+    .hist-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .hist-card-date {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+    .hist-card-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--neon);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-family: var(--font-display);
+      letter-spacing: 0.5px;
+    }
+    .hist-card-text {
+      font-size: 13px;
+      line-height: 1.65;
+      color: #D0D0D0;
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hist-card-expand {
+      margin-top: 10px;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--neon);
+      font-size: 12px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: var(--font-body);
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .hist-card-expand:hover { background: var(--neon-dim); }
+
+    /* Expanded card text */
+    .hist-card.expanded .hist-card-text {
+      -webkit-line-clamp: unset;
+    }
+
+    /* History loading */
+    #hist-loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 60px 20px;
+    }
+    #hist-loading.hidden { display: none; }
+    #hist-empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+      display: none;
+    }
+    #hist-empty.visible { display: block; }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+    /* ─── UTILS ──────────────────────────────────────────────────────── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 28px 20px 0;
+    }
+  </style>
+</head>
+
+<body>
+<div id="app">
+
+  <!-- ═══════════════ SCAN PAGE ═══════════════ -->
+  <div id="scan-page" class="page active">
+
+    <!-- Header / Logo -->
+    <div class="scan-header">
+      <div class="logo-text">@cyber.auyl</div>
+      <div class="logo-sub">Ақылды агроном • Ветеринар</div>
+    </div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="file-input" accept="image/*" capture="environment" />
+      <div class="upload-icon">📷</div>
+      <div class="upload-label">Сурет жүктеу немесе Камера</div>
+      <div class="upload-hint">Мақта жапырағын немесе малды суретке түсіріңіз</div>
+    </div>
+
+    <!-- Image preview -->
+    <div id="preview-wrap">
+      <img id="img-preview" src="" alt="Жүктелген сурет" />
+      <div class="preview-badge">✓ ЖҮКТЕЛДІ</div>
+    </div>
+
+    <!-- Scan button -->
+    <button id="scan-btn">⚡ КИБЕР-СКАНЕРЛЕУ</button>
+
+    <!-- Loading animation -->
+    <div id="loading-block">
+      <div class="spinner-ring"></div>
+      <div class="loading-text">Кибер-жүйе суретті талдауда...</div>
+    </div>
+
+    <!-- AI Result -->
+    <div id="result-block">
+      <div class="result-header">
+        <div class="result-dot"></div>
+        <div class="result-title">ДИАГНОЗ НӘТИЖЕСІ</div>
+      </div>
+      <div id="result-text"></div>
+    </div>
+
+    <div style="height:20px;"></div>
+  </div><!-- /scan-page -->
+
+
+  <!-- ═══════════════ HISTORY PAGE ═══════════════ -->
+  <div id="history-page" class="page">
+
+    <div class="history-header">
+      <div class="history-title">📋 Тарих</div>
+      <div class="history-sub">Бұрынғы сканерлеу нәтижелері</div>
+    </div>
+
+    <!-- History loading spinner -->
+    <div id="hist-loading">
+      <div class="spinner-ring"></div>
+      <div class="loading-text">Жазбалар жүктелуде...</div>
+    </div>
+
+    <!-- Empty state -->
+    <div id="hist-empty">
+      <div class="empty-icon">🌿</div>
+      <div>Әлі жазба жоқ.<br/>Алдымен бір суретті сканерлеп көріңіз.</div>
+    </div>
+
+    <!-- Cards list -->
+    <div id="history-list"></div>
+
+  </div><!-- /history-page -->
+
+
+  <!-- ═══════════════ BOTTOM NAV ═══════════════ -->
+  <nav id="bottom-nav">
+    <button class="nav-btn active" id="nav-scan" onclick="switchPage('scan')">
+      <span class="nav-icon">🔬</span>
+      <span>Сканерлеу</span>
+    </button>
+    <button class="nav-btn" id="nav-history" onclick="switchPage('history')">
+      <span class="nav-icon">📋</span>
+      <span>Тарих</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+
+<script>
+  /* ═══════════════════════════════════════════════════════════════════════
+     КОНФИГУРАЦИЯ — ӨЗ КІЛТТЕРІҢІЗДІ ОСЫНДА ТОЛТЫРЫҢЫЗ
+     ═══════════════════════════════════════════════════════════════════════ */
+  const SUPABASE_URL  = 'https://gufovdhnvuocooegxyhr.supabase.co';   // ← өз URL-іңіз
+  const SUPABASE_KEY  = 'sb_publishable_4F-pp9FqN4SsNVQ6kB4BAw_mgePRH7f';   // ← өз anon кілтіңіз
+  const GEMINI_API_KEY = 'AQ.Ab8RN6JjA8_9GW5lD4lgfg7QI0RC52gb8gKuTF_c1gA_C2DaNw';     // ← Gemini API кілтіңіз
+
+  /* Supabase Storage bucket аты — суперbase.co → Storage → жаңа bucket жасаңыз */
+  const BUCKET_NAME = 'photos';
+
+  /* Supabase Database кесте аты — SQL Editor-де мынаны іске қосыңыз:
+     CREATE TABLE scans (
+       id bigint generated always as identity primary key,
+       image_url text,
+       ai_response text,
+       created_at timestamptz default now()
+     );
+  */
+  const TABLE_NAME = 'history';
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     SUPABASE INIT
+     ═══════════════════════════════════════════════════════════════════════ */
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     АЙНЫМАЛЫЛАР
+     ═══════════════════════════════════════════════════════════════════════ */
+  let selectedFile = null;  // Пайдаланушы таңдаған сурет файлы
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     БЕТТЕР АУЫСТЫРУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  function switchPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(name + '-page').classList.add('active');
+    document.getElementById('nav-' + name).classList.add('active');
+
+    if (name === 'history') loadHistory();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     СУРЕТ ТАҢДАУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  document.getElementById('file-input').addEventListener('change', function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    selectedFile = file;
+
+    // Preview
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const preview = document.getElementById('img-preview');
+      preview.src = ev.target.result;
+      document.getElementById('preview-wrap').classList.add('visible');
+    };
+    reader.readAsDataURL(file);
+
+    // Scan button-ты көрсет
+    document.getElementById('scan-btn').classList.add('visible');
+
+    // Алдыңғы нәтижені тазала
+    document.getElementById('result-block').classList.remove('visible');
+    document.getElementById('result-text').textContent = '';
+  });
+
+  /* Drag-over стилі */
+  const uploadZone = document.getElementById('upload-zone');
+  uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+      document.getElementById('file-input').files = e.dataTransfer.files;
+      document.getElementById('file-input').dispatchEvent(new Event('change'));
+    }
+  });
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     СКАНЕРЛЕУ БАТЫРМАСЫ
+     ═══════════════════════════════════════════════════════════════════════ */
+  document.getElementById('scan-btn').addEventListener('click', async () => {
+    if (!selectedFile) return;
+    await runScan(selectedFile);
+  });
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     НЕГІЗГІ СКАНЕРЛЕУ ФУНКЦИЯСЫ
+     ═══════════════════════════════════════════════════════════════════════ */
+  async function runScan(file) {
+    const scanBtn    = document.getElementById('scan-btn');
+    const loadBlock  = document.getElementById('loading-block');
+    const resultBlock = document.getElementById('result-block');
+    const resultText = document.getElementById('result-text');
+
+    // UI: жүктелу режимі
+    scanBtn.disabled = true;
+    loadBlock.classList.add('visible');
+    resultBlock.classList.remove('visible');
+    resultText.textContent = '';
+
+    try {
+      /* 1) Supabase Storage-ге жүктеу */
+      const imageUrl = await uploadToSupabase(file);
+
+      /* 2) Gemini API-ға жіберу */
+      const aiText = await analyzeWithGemini(file);
+
+      /* 3) Суpabase Database-ге сақтау */
+      await saveToDatabase(imageUrl, aiText);
+
+      /* 4) Нәтижені экранға шығару */
+      resultText.textContent = aiText;
+      resultBlock.classList.add('visible');
+      resultBlock.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    } catch (err) {
+      showToast('Қате: ' + (err.message || 'Белгісіз қате орын алды'));
+      console.error(err);
+    } finally {
+      // UI: жүктелу аяқталды
+      loadBlock.classList.remove('visible');
+      scanBtn.disabled = false;
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     SUPABASE STORAGE-ГЕ ЖҮКТЕУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  async function uploadToSupabase(file) {
+    const timestamp = Date.now();
+    const ext = file.name.split('.').pop() || 'jpg';
+    const filePath = `scan_${timestamp}.${ext}`;
+
+    const { data, error } = await sb.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (error) throw new Error('Supabase Storage қатесі: ' + error.message);
+
+    // Файлдың публикалық URL-ін алу
+    const { data: urlData } = sb.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+    return urlData.publicUrl;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     GEMINI API АРҚЫЛЫ ТАЛДАУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  async function analyzeWithGemini(file) {
+    // Файлды Base64-ке айналдыру
+    const base64Data = await fileToBase64(file);
+    const mimeType   = file.type || 'image/jpeg';
+
+    // Gemini-ге жіберілетін промпт (қазақ тілінде)
+    const systemPrompt = `Сен — @cyber.auyl жобасының ақылды жүйесісің, тәжірибелі агроном және ветеринарсың. Саған жіберілген мақта жапырағының немесе малдың суретін мұқият талда. Онда қандай ауру немесе зиянкес бар екенін анықта. Жауапты тек қазақ тілінде, өте қарапайым әрі түсінікті тілмен, мына құрылымда бер:
+
+1. Анықталған мәселе/Диагноз.
+2. Пайда болу себебі.
+3. Нақты емдеу немесе күтім жасау қадамдары (ауыл жағдайында не істеу керек).`;
+
+    const payload = {
+      contents: [
+        {
+          parts: [
+            { text: systemPrompt },
+            {
+              inline_data: {
+                mime_type: mimeType,
+                data: base64Data
+              }
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.4,
+        topK: 32,
+        topP: 1,
+        maxOutputTokens: 1024
+      }
+    };
+
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }
+    );
+
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({}));
+      throw new Error('Gemini API қатесі: ' + (errData?.error?.message || resp.status));
+    }
+
+    const data = await resp.json();
+
+    // Жауапты алу
+    const candidate = data?.candidates?.[0];
+    if (!candidate) throw new Error('Gemini жауап қайтармады.');
+
+    const text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
+    if (!text.trim()) throw new Error('Gemini бос жауап берді.');
+
+    return text.trim();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     SUPABASE DATABASE-ГЕ САҚТАУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  async function saveToDatabase(imageUrl, aiResult) {
+    const { error } = await sb.from(TABLE_NAME).insert([
+      {
+        image_url: imageUrl,
+        ai_result: aiResult
+      }
+    ]);
+    if (error) {
+      console.warn('Database-ге сақтау қатесі (жалғасады):', error.message);
+      // Database қатесі болса да, нәтижені пайдаланушыға көрсете береміз
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     ТАРИХТЫ ЖҮКТЕУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  async function loadHistory() {
+    const histLoading = document.getElementById('hist-loading');
+    const histEmpty   = document.getElementById('hist-empty');
+    const histList    = document.getElementById('history-list');
+
+    // UI: жүктелу күйі
+    histLoading.classList.remove('hidden');
+    histEmpty.classList.remove('visible');
+    histList.innerHTML = '';
+
+    try {
+      const { data, error } = await sb
+        .from(TABLE_NAME)
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (error) throw new Error(error.message);
+
+      histLoading.classList.add('hidden');
+
+      if (!data || data.length === 0) {
+        histEmpty.classList.add('visible');
+        return;
+      }
+
+      // Карталарды тізімге шығару
+      data.forEach(row => {
+        const card = buildHistoryCard(row);
+        histList.appendChild(card);
+      });
+
+    } catch (err) {
+      histLoading.classList.add('hidden');
+      showToast('Тарихты жүктеу қатесі: ' + (err.message || ''));
+      console.error(err);
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     ТАРИХ КАРТАСЫН ЖАСАУ
+     ═══════════════════════════════════════════════════════════════════════ */
+  function buildHistoryCard(row) {
+    const card = document.createElement('div');
+    card.className = 'hist-card';
+
+    const date = row.created_at
+      ? new Date(row.created_at).toLocaleString('kk-KZ', {
+        year: 'numeric', month: 'long', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      })
+      : '—';
+
+    const imgHtml = row.image_url
+      ? `<img class="hist-card-img" src="${escapeHtml(row.image_url)}" alt="Сканерленген сурет" loading="lazy" />`
+      : `<div class="hist-card-img" style="display:flex;align-items:center;justify-content:center;font-size:40px;">🌿</div>`;
+
+    const shortId = row.id ? String(row.id).padStart(4, '0') : '0000';
+
+    card.innerHTML = `
+    ${imgHtml}
+    <div class="hist-card-body">
+      <div class="hist-card-meta">
+        <span class="hist-card-date">📅 ${escapeHtml(date)}</span>
+        <span class="hist-card-badge">#${shortId}</span>
+      </div>
+      <div class="hist-card-text">${escapeHtml(row.ai_result || '(жауап жоқ)')}</div>
+      <button class="hist-card-expand" onclick="toggleCardExpand(this)">Толығырақ оқу ▼</button>
+    </div>
+  `;
+
+    return card;
+  }
+
+  /* Карта мазмұнын кеңейту/жию */
+  function toggleCardExpand(btn) {
+    const card = btn.closest('.hist-card');
+    card.classList.toggle('expanded');
+    btn.textContent = card.classList.contains('expanded') ? 'Жию ▲' : 'Толығырақ оқу ▼';
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     КӨМЕКШІ ФУНКЦИЯЛАР
+     ═══════════════════════════════════════════════════════════════════════ */
+
+  /* Файлды Base64 строкке айналдыру (data:... префиксін алып тастайды) */
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload  = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(new Error('Файлды оқу мүмкін болмады'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* XSS-ке қарсы HTML escape */
+  function escapeHtml(str) {
+    if (typeof str !== 'string') return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  /* Toast хабарлама */
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4000);
+  }
+</script>
+
+</body>
+</html>
